@@ -153,6 +153,13 @@ members = [
 edition = "2021"
 
 [workspace.dependencies]
+# spirv-std tracks rust-gpu main. cargo-gpu must be installed from the same
+# repository (`cargo install --git https://github.com/Rust-GPU/rust-gpu cargo-gpu`)
+# so the bundled spirv-builder and the pinned nightly match this revision:
+# the standalone rust-gpu/cargo-gpu repo is archived and its pinned
+# spirv-builder generates a target spec the current nightly rejects
+# (rustc 1.97 removed the "allows-weak-linkage" key).
+# See https://github.com/Rust-GPU/rust-gpu/issues/315
 spirv-std = { git = "https://github.com/rust-gpu/rust-gpu.git", branch = "main" }
 
 [profile.release]
