@@ -18,7 +18,7 @@ def check_requirements():
     if not shutil.which('cargo-gpu'):
         print("Error: cargo-gpu not found!")
         print("\nTo install cargo-gpu, run:")
-        print("  cargo install --git https://github.com/rust-gpu/cargo-gpu cargo-gpu")
+        print("  cargo install --git https://github.com/rust-gpu/rust-gpu cargo-gpu")
         sys.exit(1)
 
 def compile_shader(shader_dir):

@@ -139,8 +139,12 @@ jobs:
         env:
           RUST_LOG: debug
         run: |
-          # Install cargo-gpu with locked dependencies
-          cargo install --git https://github.com/rust-gpu/cargo-gpu cargo-gpu --locked
+          # Install cargo-gpu with locked dependencies. cargo-gpu lives in the
+          # rust-gpu repository (the standalone rust-gpu/cargo-gpu repo is
+          # archived and its bundled spirv-builder generates a target spec the
+          # current nightly rejects), so install it from the same repository
+          # the shaders' spirv-std dependency tracks.
+          cargo install --git https://github.com/rust-gpu/rust-gpu cargo-gpu --locked
 
       - name: Cache cargo registry
         uses: actions/cache@v3
@@ -163,6 +167,43 @@ jobs:
       - name: Compile shaders to SPIR-V
         working-directory: shaders/rust
         run: python3 compileshaders.py
+
+      - name: Validate SPIR-V modules (spirv-val)
+        shell: bash
+        run: |
+          # Tier-1 correctness gate (Rust-GPU/rust-gpu#315): validate every
+          # generated module against its Vulkan target environment.
+          # Linux needs SPIRV-Tools from apt; macOS/Windows get spirv-val from
+          # the LunarG Vulkan SDK added to PATH above.
+          if [ "$RUNNER_OS" == "Linux" ]; then
+            sudo apt-get install -y spirv-tools
+          fi
+          fail=0
+          count=0
+          while IFS= read -r -d '' f; do
+            count=$((count + 1))
+            if ! spirv-val --target-env vulkan1.2 "$f"; then
+              echo "spirv-val failed: $f"
+              fail=1
+            fi
+          done < <(find shaders/rust -name '*.spv' -not -path '*/target/*' -print0)
+          echo "Validated $count SPIR-V modules"
+          exit $fail
+
+      - name: Structural fingerprint (spirv-stats)
+        shell: bash
+        working-directory: shaders/rust
+        run: |
+          # Tier-1 structural telemetry (Rust-GPU/rust-gpu#315): per-entry-point
+          # counts (ops, blocks, phi, branches, merges, fn vars) that predict
+          # driver-compiler behavior without needing a GPU. The Markdown table
+          # lands in the job summary; the full JSON is uploaded as an artifact.
+          python3 spirv_stats.py . -o "$GITHUB_WORKSPACE/spirv-stats.json" --lockfile Cargo.lock --markdown >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spirv-stats-${{ matrix.name }}
+          path: spirv-stats.json
 
       - name: Verify no uncommitted changes
         shell: bash
