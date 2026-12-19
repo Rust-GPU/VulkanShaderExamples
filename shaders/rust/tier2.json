@@ -1,0 +1,88 @@
+{
+  "schema": 1,
+  "description": "Tier-2 GPU benchmark manifest for the rust compute shaders (Rust-GPU/rust-gpu#315). Each case mirrors the bindings, dispatch and constants a VulkanShaderExamples compute example sets up, so it can be replayed with: ash-bench bench --spv <spv> --entry <entry> --bindings <bindings> --dispatch <dispatch> [extra args]. Sizes follow the C++ example (desktop configuration) and are in bytes. 'vulkan1.2' is the target environment used for validation.",
+  "harness": {
+    "tool": "ash-bench",
+    "repo": "https://github.com/botBehavior/rustgpu-bench",
+    "path": "tools/ash-bench",
+    "build": "cargo build --release --manifest-path <checkout>/tools/ash-bench/Cargo.toml",
+    "probe": "ash-bench probe",
+    "bench": "ash-bench bench"
+  },
+  "cases": [
+    {
+      "name": "headless",
+      "spv": "shaders/rust/computeheadless/headless.comp.spv",
+      "entry": "main_cs",
+      "bindings": "s:128",
+      "dispatch": "32,1,1",
+      "extra_args": [
+        "--spec-const",
+        "0:32"
+      ],
+      "init": [
+        "0:000000000100000002000000030000000400000005000000060000000700000008000000090000000a0000000b0000000c0000000d0000000e0000000f000000000000000100000002000000030000000400000005000000060000000700000008000000090000000a0000000b0000000c0000000d0000000e0000000f000000"
+      ],
+      "notes": "Single storage buffer of 32 u32s; spec constant 0 = BUFFER_ELEMENTS. Init values are 0..15 repeating. In-place fibonacci means values grow across dispatches (fib(fib(...))), so this case is capped at 2 total dispatches to avoid GPU TDR; timing is a single-sample smoke, pipeline stats are deterministic.",
+      "warmup": 1,
+      "runs": 1,
+      "batches": 1
+    },
+    {
+      "name": "cloth",
+      "spv": "shaders/rust/computecloth/cloth.comp.spv",
+      "entry": "main_cs",
+      "bindings": "s:230400,s:230400,u:72",
+      "dispatch": "6,6,1",
+      "extra_args": [
+        "--push-bytes",
+        "4"
+      ],
+      "notes": "computecloth: 60x60 grid = 3600 particles, two ping-pong SSBOs (Particle 64 B = 230400), UBO 72 B, push constant u32 (calculate_normals=0); dispatch 60/10 x 60/10, workgroup (10,10)."
+    },
+    {
+      "name": "cull",
+      "spv": "shaders/rust/computecullandlod/cull.comp.spv",
+      "entry": "main_cs",
+      "bindings": "s:4194304,s:5242880,u:240,s:32,s:96",
+      "dispatch": "16384,1,1",
+      "extra_args": [
+        "--spec-const",
+        "0:5"
+      ],
+      "notes": "computecullandlod (desktop 64^3=262144 objects): InstanceData SSBO 16 B * 262144 = 4194304, IndexedIndirectCommand 20 B * 262144 = 5242880, UBO 240 B, UBOOut 28 B (bound as 32), LOD 16 B * 6 = 96; dispatch objectCount/16 = 16384, workgroup (16); max_lod_level spec const 0 = 5."
+    },
+    {
+      "name": "nbody_calculate",
+      "spv": "shaders/rust/computenbody/particle_calculate.comp.spv",
+      "entry": "main_cs",
+      "bindings": "s:786432,u:20",
+      "dispatch": "96,1,1",
+      "notes": "computenbody pass 1: 24576 Particles (32 B) + UBO 20 B; dispatch numParticles/256, workgroup (256)."
+    },
+    {
+      "name": "nbody_integrate",
+      "spv": "shaders/rust/computenbody/particle_integrate.comp.spv",
+      "entry": "main_cs",
+      "bindings": "s:786432,u:8",
+      "dispatch": "96,1,1",
+      "notes": "computenbody pass 2: 24576 Particles (32 B) + UBO 8 B; dispatch numParticles/256, workgroup (256)."
+    },
+    {
+      "name": "particles",
+      "spv": "shaders/rust/computeparticles/particle.comp.spv",
+      "entry": "main_cs",
+      "bindings": "s:8388608,s:8388608,u:16",
+      "dispatch": "1024,1,1",
+      "notes": "computeparticles: 262144 Particles (32 B) in + out + UBO 16 B; dispatch PARTICLE_COUNT/256, workgroup (256)."
+    },
+    {
+      "name": "rayquery",
+      "spv": "shaders/rust/computeraytracing/raytracing.comp.spv",
+      "entry": "main_cs",
+      "supported": false,
+      "reason": "needs RayQueryKHR capability and acceleration-structure bindings, which ash-bench does not accept yet",
+      "notes": "computevraytracing: skip until the harness grows BLAS/TLAS binding support."
+    }
+  ]
+}

@@ -39,6 +39,38 @@ The compiled SPIR-V files follow the same naming convention as other shader lang
 - `<example>.frag.spv` - Fragment shader
 - `<example>.comp.spv` - Compute shader
 
+## Tier-1 telemetry (no GPU)
+
+`spirv_stats.py` emits a structural fingerprint per SPIR-V module (instructions/blocks/phi/CFG/variables) using the same field names and semantics as `rustgpu-bench`'s `spirv-stats`, so outputs are interchangeable:
+
+```bash
+python3 spirv_stats.py . --lockfile Cargo.lock --markdown -o spirv-stats.json
+```
+
+CI also runs `spirv-val --target-env vulkan1.2` on every generated module and fails on drift from the checked-in `.spv` artifacts.
+
+## Tier-2 GPU benchmark (manual / self-hosted GPU runner)
+
+`tier2.json` + `tier2_bench.py` replay the 5 pure-compute rust examples against [botBehavior/rustgpu-bench `ash-bench`](https://github.com/botBehavior/rustgpu-bench/tree/main/tools/ash-bench) on a real Vulkan GPU. It reports driver pipeline-executable statistics (deterministic, gate-able: register/binary/stack) and timestamp timings (report-only; pin an idle GPU, since busy-GPU runs showed 33-46% RSD).
+
+```bash
+# build ash-bench (once)
+git clone --depth 1 https://github.com/botBehavior/rustgpu-bench /tmp/rustgpu-bench
+cargo build --release --manifest-path /tmp/rustgpu-bench/tools/ash-bench/Cargo.toml
+
+# probe + benchmark
+/tmp/rustgpu-bench/tools/ash-bench/target/release/ash-bench probe
+python3 tier2_bench.py \
+  --ash-bench /tmp/rustgpu-bench/tools/ash-bench/target/release/ash-bench \
+  --manifest tier2.json --gpu 0 --output tier2-results.json --markdown
+
+# capture / gate deterministic pipeline stats
+python3 tier2_bench.py ... --capture-baseline tier2_baseline.json
+python3 tier2_bench.py ... --baseline tier2_baseline.json --require-baseline-match
+```
+
+The GitHub Actions workflow `.github/workflows/rust-tier2.yml` is `workflow_dispatch`-only and expects a self-hosted runner labeled `[self-hosted, gpu]` with a working Vulkan driver.
+
 ## Notes
 
 - rust-gpu is still experimental and may not support all Vulkan features

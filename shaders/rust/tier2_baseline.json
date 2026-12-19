@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "description": "Deterministic Tier-2 pipeline-stat baseline captured by tier2_bench.py. Timing fields are intentionally excluded (non-deterministic). Capture on the target self-hosted GPU runner with: python shaders/rust/tier2_bench.py --ash-bench <path> --manifest shaders/rust/tier2.json --gpu <index> --capture-baseline shaders/rust/tier2_baseline.json",
+  "captured_utc": null,
+  "host": null,
+  "device": null,
+  "cases": {}
+}

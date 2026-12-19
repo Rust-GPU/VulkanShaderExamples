@@ -1,0 +1,100 @@
+name: Rust Tier-2 GPU Benchmark (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      gpu:
+        description: "Vulkan device index (see ash-bench probe output)"
+        required: false
+        default: "0"
+      ash_bench_ref:
+        description: "botBehavior/rustgpu-bench git ref to build ash-bench from"
+        required: false
+        default: "main"
+      capture_baseline:
+        description: "Write deterministic pipeline-stat baseline (true/false)"
+        required: false
+        default: "false"
+      require_baseline_match:
+        description: "Fail if deterministic pipeline stats differ from committed baseline (true/false)"
+        required: false
+        default: "false"
+      filter:
+        description: "Optional case-name filter (substring, e.g. 'nbody')"
+        required: false
+        default: ""
+
+# Tier-2 (Rust-GPU/rust-gpu#315): GPU-dispatch benchmarks + driver pipeline
+# statistics via ash-bench (VK_KHR_pipeline_executable_properties + timestamps).
+# Gated/manual because it needs a real Vulkan GPU. A GitHub-hosted runner has no
+# usable GPU; attach a self-hosted runner labeled [self-hosted, gpu] with a
+# working Vulkan driver. Pipeline stats are deterministic (gate-able); timings
+# are report-only (33-46% RSD was observed on a busy GPU, so pin an idle card).
+jobs:
+  bench:
+    name: Tier-2 GPU benchmark
+    runs-on: [self-hosted, gpu]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: "recursive"
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Install Rust toolchain (for building ash-bench)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build ash-bench
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch "${{ inputs.ash_bench_ref }}" https://github.com/botBehavior/rustgpu-bench /tmp/rustgpu-bench
+          cargo build --release --manifest-path /tmp/rustgpu-bench/tools/ash-bench/Cargo.toml
+          BIN="/tmp/rustgpu-bench/tools/ash-bench/target/release/ash-bench"
+          if [ -f "${BIN}.exe" ]; then BIN="${BIN}.exe"; fi
+          echo "ASH_BENCH=$BIN" >> "$GITHUB_ENV"
+
+      - name: Probe Vulkan device
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$ASH_BENCH" probe | tee ash-bench-probe.json
+
+      - name: Run Tier-2 benchmarks
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=(
+            --ash-bench "$ASH_BENCH"
+            --manifest shaders/rust/tier2.json
+            --repo-root .
+            --gpu "${{ inputs.gpu }}"
+            --output tier2-results.json
+            --markdown
+          )
+          if [ -n "${{ inputs.filter }}" ]; then
+            args+=(--filter "${{ inputs.filter }}")
+          fi
+          if [ "${{ inputs.capture_baseline }}" = "true" ]; then
+            args+=(--capture-baseline shaders/rust/tier2_baseline.json)
+          fi
+          if [ "${{ inputs.require_baseline_match }}" = "true" ]; then
+            args+=(--baseline shaders/rust/tier2_baseline.json --require-baseline-match)
+          fi
+          python shaders/rust/tier2_bench.py "${args[@]}" | tee tier2-report.md
+          # publish markdown to job summary (the script also prints it to stdout)
+          cat tier2-report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tier2-gpu-benchmark
+          path: |
+            ash-bench-probe.json
+            tier2-results.json
+            tier2-report.md
+            shaders/rust/tier2_baseline.json
+          if-no-files-found: warn

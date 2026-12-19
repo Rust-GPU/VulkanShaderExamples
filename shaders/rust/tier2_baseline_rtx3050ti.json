@@ -1,0 +1,123 @@
+{
+  "schema": 1,
+  "description": "Deterministic Tier-2 pipeline-stat baseline captured by tier2_bench.py. Timing fields are intentionally excluded (non-deterministic).",
+  "captured_utc": "2026-12-19T01:00:22.743038+00:00",
+  "host": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python": "3.12.3"
+  },
+  "device": {
+    "index": 1,
+    "name": "NVIDIA GeForce RTX 3050 Ti Laptop GPU",
+    "vendor_id": 4318,
+    "device_id": 9632,
+    "driver_version": 2588573696,
+    "timestamp_period_ns": 1.0,
+    "pipeline_executable_properties": true,
+    "buffer_device_address": true
+  },
+  "cases": {
+    "headless": {
+      "spv": "shaders/rust/computeheadless/headless.comp.spv",
+      "entry": "main_cs",
+      "pipeline_executables": [
+        {
+          "name": "CS",
+          "subgroup_size": 32,
+          "stats": {
+            "Register Count": "16",
+            "Binary Size": "768",
+            "Stack Size": "0",
+            "Local Memory Size": "68719476736",
+            "Shared Memory Size": "0"
+          }
+        }
+      ]
+    },
+    "cloth": {
+      "spv": "shaders/rust/computecloth/cloth.comp.spv",
+      "entry": "main_cs",
+      "pipeline_executables": [
+        {
+          "name": "CS",
+          "subgroup_size": 32,
+          "stats": {
+            "Register Count": "28",
+            "Binary Size": "10752",
+            "Stack Size": "0",
+            "Local Memory Size": "68719476736",
+            "Shared Memory Size": "0"
+          }
+        }
+      ]
+    },
+    "cull": {
+      "spv": "shaders/rust/computecullandlod/cull.comp.spv",
+      "entry": "main_cs",
+      "pipeline_executables": [
+        {
+          "name": "CS",
+          "subgroup_size": 32,
+          "stats": {
+            "Register Count": "16",
+            "Binary Size": "2560",
+            "Stack Size": "0",
+            "Local Memory Size": "68719476736",
+            "Shared Memory Size": "0"
+          }
+        }
+      ]
+    },
+    "nbody_calculate": {
+      "spv": "shaders/rust/computenbody/particle_calculate.comp.spv",
+      "entry": "main_cs",
+      "pipeline_executables": [
+        {
+          "name": "CS",
+          "subgroup_size": 32,
+          "stats": {
+            "Register Count": "38",
+            "Binary Size": "3840",
+            "Stack Size": "0",
+            "Local Memory Size": "68719476736",
+            "Shared Memory Size": "8192"
+          }
+        }
+      ]
+    },
+    "nbody_integrate": {
+      "spv": "shaders/rust/computenbody/particle_integrate.comp.spv",
+      "entry": "main_cs",
+      "pipeline_executables": [
+        {
+          "name": "CS",
+          "subgroup_size": 32,
+          "stats": {
+            "Register Count": "16",
+            "Binary Size": "896",
+            "Stack Size": "0",
+            "Local Memory Size": "68719476736",
+            "Shared Memory Size": "0"
+          }
+        }
+      ]
+    },
+    "particles": {
+      "spv": "shaders/rust/computeparticles/particle.comp.spv",
+      "entry": "main_cs",
+      "pipeline_executables": [
+        {
+          "name": "CS",
+          "subgroup_size": 32,
+          "stats": {
+            "Register Count": "16",
+            "Binary Size": "1920",
+            "Stack Size": "0",
+            "Local Memory Size": "68719476736",
+            "Shared Memory Size": "0"
+          }
+        }
+      ]
+    }
+  }
+}
