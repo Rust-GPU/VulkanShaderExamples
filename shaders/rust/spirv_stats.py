@@ -8,7 +8,8 @@ semantics of rustgpu-bench/spirv-stats (rspirv-based) so both tools'
 outputs are interchangeable:
 
   module:  path, bytes, functions, instructions, blocks, capabilities, entries
-  entries: per function (entry points keyed by name, others `fn%<id>`):
+  entries: array in module function order (entry points and `fn%<id>` helpers
+           interleaved as they appear):
            name, execution_model, instructions, blocks, phi_nodes,
            phi_per_block, branches, cond_branches, switches,
            selection_merges, loop_merges, access_chains, loads, stores,
@@ -17,6 +18,11 @@ outputs are interchangeable:
 `instructions` counts the instructions inside each function's blocks, keeping
 OpLabel, OpFunction, OpFunctionParameter and OpFunctionEnd outside the block
 instruction lists (matching rspirv's block instruction lists).
+
+`top_opcodes` is an array of [opcode, count] pairs (top 25, count desc,
+name asc). Opcode names omit the `Op` prefix to match rspirv's `Op` enum
+(e.g. `FMul`, `CompositeExtract`); capability and execution-model names
+keep their registry/rspirv spelling (e.g. `Shader`, `GLCompute`).
 
 Usage:
   python3 spirv_stats.py [PATH ...] [-o stats.json] [--markdown]
@@ -630,7 +636,9 @@ def decode_string(words, start):
 
 
 def opcode_name(op):
-    return OPCODE_NAMES.get(op, f"Op{op}")
+    """Opcode name without the `Op` prefix, matching rspirv's `Op` enum."""
+    name = OPCODE_NAMES.get(op, f"Op{op}")
+    return name[2:] if name.startswith("Op") else name
 
 
 def parse_spv(path):
@@ -688,24 +696,25 @@ def parse_spv(path):
 
         i += wc
 
-    # Name the functions: entry points by name, others fn%<result id>
-    entries = {}
-    exec_by_id = {}
+    # Name functions: entry points by declared name, others fn%<result id>.
+    # Emit entries as an array in module function-definition order (entry
+    # points and helpers interleaved as they appear), matching spirv-stats.
+    entry_by_id = {}
     for exec_model, fn_id, name in entry_points:
-        exec_by_id[fn_id] = exec_model
-        if fn_id in functions:
-            functions[fn_id]["name"] = name
-            functions[fn_id]["execution_model"] = EXECUTION_MODEL_NAMES.get(
-                exec_model, f"ExecutionModel{exec_model}"
-            )
+        entry_by_id[fn_id] = (name, EXECUTION_MODEL_NAMES.get(exec_model, f"ExecutionModel{exec_model}"))
+
+    entries = []
     for fn_id, fn in functions.items():
-        if fn["name"] is None:
+        if fn_id in entry_by_id:
+            fn["name"], fn["execution_model"] = entry_by_id[fn_id]
+        else:
             fn["name"] = f"fn%{fn_id}"
         fn["phi_per_block"] = round(fn["phi_nodes"] / (fn["blocks"] or 1), 3)
-        fn["top_opcodes"] = dict(
-            sorted(fn["top_opcodes"].items(), key=lambda kv: (-kv[1], kv[0]))[:10]
-        )
-        entries[fn["name"]] = fn
+        fn["top_opcodes"] = [
+            [name, count]
+            for name, count in sorted(fn["top_opcodes"].items(), key=lambda kv: (-kv[1], kv[0]))[:25]
+        ]
+        entries.append(fn)
 
     return {
         "path": str(path),
@@ -785,7 +794,7 @@ def main():
         print("|---|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|")
         for m in modules:
             name = Path(m["path"]).name
-            rows = m["entries"].values() or [{
+            rows = m["entries"] or [{
                 "name": "(module total)", "instructions": m["instructions"],
                 "blocks": m["blocks"], "phi_nodes": 0, "phi_per_block": 0,
                 "cond_branches": 0, "selection_merges": 0, "loop_merges": 0,
